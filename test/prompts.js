@@ -1,6 +1,7 @@
 'use strict';
 
 const test = require('tape');
+const { PassThrough } = require('stream');
 const prompt = require('../');
 const { prompts } = prompt;
 
@@ -36,6 +37,31 @@ test('prompts', t => {
   });
 
   t.equal(Object.keys(prompts).length, types.length, 'all prompts are exported');
+});
+
+test('autocomplete preserves explicit choice values', async t => {
+  const cases = [
+    [{ title: 'Empty', value: '' }, ''],
+    [{ title: 'Zero', value: 0 }, 0],
+    [{ title: 'No', value: false }, false],
+    [{ title: 'None', value: null }, null],
+    [{ title: 'Missing' }, 'Missing'],
+  ];
+
+  for (const [choice, expected] of cases) {
+    const stdin = new PassThrough();
+    const stdout = new PassThrough();
+    const answer = prompts.autocomplete({
+      message: 'Pick a value',
+      choices: [choice],
+      stdin,
+      stdout,
+    });
+    await new Promise(resolve => setImmediate(resolve));
+    stdin.end('\r');
+    t.equal(await answer, expected, `submits the value for ${choice.title}`);
+  }
+  t.end();
 });
 
 test('injects', t => {
